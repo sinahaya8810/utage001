@@ -85,6 +85,8 @@ h1 small{display:block;font-size:.2em;letter-spacing:.35em;color:#8a6a2e;margin-
 .foot{font-size:clamp(11px,1.7vmin,15px);color:#6b5328;letter-spacing:.2em}
 
 /* ===== 中断ボタン ===== */
+#back.center{left:50%!important;top:50%!important;transform:translate(-50%,-50%)}
+#back.center.pressed{transform:translate(-50%,-50%) scale(.94)!important}
 #back{position:fixed;top:10px;left:10px;z-index:20;width:46px;height:46px;border-radius:50%;background:rgba(26,26,26,.78);color:var(--gold);
  border:3px double var(--gold);font-family:var(--mincho);font-size:19px;font-weight:900;display:flex;align-items:center;justify-content:center}
 
@@ -392,7 +394,7 @@ function drawFx(){const c=ctx;
 
 /* ================= マルチタッチ管理 ================= */
 const touches=new Map();
-function tStart(id,x,y){const g=state.game;const t={id,x,y,sx:x,sy:y,p:-1};const live=g&&!state.paused;if(live&&g.owner)t.p=g.owner(x,y);touches.set(id,t);if(live){addRipple(x,y,t.p);if(g.touchStart)g.touchStart(t);}}
+function tStart(id,x,y){const g=state.game;const t={id,x,y,sx:x,sy:y,p:-1};const live=g&&!state.paused;if(live&&g.owner)t.p=g.owner(x,y);if(live&&g.strict&&t.p<0)return;touches.set(id,t);if(live){addRipple(x,y,t.p);if(g.touchStart)g.touchStart(t);}}
 function tMove(id,x,y){const t=touches.get(id);if(!t)return;t.x=x;t.y=y;const g=state.game;if(g&&!state.paused&&g.touchMove)g.touchMove(t);}
 function tEnd(id){const t=touches.get(id);if(!t)return;touches.delete(id);const g=state.game;if(g&&g.touchEnd)g.touchEnd(t);}
 cv.addEventListener('touchstart',e=>{e.preventDefault();for(const c of e.changedTouches)tStart(c.identifier,c.clientX,c.clientY);},{passive:false});
@@ -790,14 +792,15 @@ GAMES.jintori=function(n){
  function layout(){S=Math.min(W,H);cs=Math.max(26,Math.round(S/18));cols=Math.ceil(W/cs);rows=Math.ceil(H/cs);ox=(W-cols*cs)/2;oy=(H-rows*cs)/2;N=cols*rows;
   own=new Int8Array(N).fill(-1);anim=new Float32Array(N);cnt.fill(0);const dist=new Float32Array(N);
   order=seats.map(s=>{const e=seatPt(s,0,0);for(let k=0;k<N;k++){const x=ox+(k%cols+.5)*cs,y=oy+(Math.floor(k/cols)+.5)*cs;dist[k]=Math.hypot(x-e.x,y-e.y)+Math.random()*cs*.4;}const d2=dist.slice();const arr=Array.from({length:N},(_,k)=>k);arr.sort((a,b)=>d2[a]-d2[b]);return arr;});
-  dR=clamp(S*.09,46,84);dD=dR+14;drums=seats.map(s=>seatPt(s,0,dD));
+  dR=clamp(S*.058,36,50);dD=dR+18;drums=seats.map(s=>seatPt(s,0,dD));
   for(let i=0;i<n;i++)for(let k=0;k<6;k++)claim(i,true);}
  layout();
  const pct=i=>Math.round(cnt[i]/N*1000)/10;
  return{
-  owner(x,y){for(let i=0;i<n;i++)if(Math.hypot(x-drums[i].x,y-drums[i].y)<dR*1.35)return i;return -1;},
+  strict:true,
+  owner(x,y){for(let i=0;i<n;i++)if(Math.hypot(x-drums[i].x,y-drums[i].y)<dR*1.05)return i;return -1;},
   onResize:layout,
-  touchStart(t){if(t.p<0)return;const d=drums[t.p];hits[t.p]=1;sparks(d.x,d.y,8,GOLD,220);
+  touchStart(t){if(t.p<0)return;let on=0;for(const q of touches.values())if(q.p===t.p&&q.id!==t.id)on++;if(on>=3){touches.delete(t.id);return;}const d=drums[t.p];hits[t.p]=1;sparks(d.x,d.y,8,GOLD,220);
    const iw=inward(seats[t.p]);textPop(d.x+iw.x*dR*1.1+rand(-dR*.6,dR*.6)*Math.abs(iw.y),d.y+iw.y*dR*1.1+rand(-dR*.6,dR*.6)*Math.abs(iw.x),'ドン',COLORS[t.p],seats[t.p],S*.035);
    if(cd<=0&&!over){taps[t.p]++;claim(t.p);if(taps[t.p]%10===0)shake(2.5);}},
   update(dt){
@@ -1908,13 +1911,13 @@ GAMES.darumaotoshi=function(n){
  const seq=[];for(let k=0;k<TOTAL;k++)seq.push(Math.random()<.5?0:1);
  const pl=seats.map((s,i)=>({i,side:s,idx:0,stun:0,drop:0,flying:[],press:-1,pt:0,miss:0,doneT:0}));
  let S,AR={},bw,bh,bR,d0,V,cd=3,el=0,over=false,endT=0,ended=false,winners=[];
- function layout(){S=Math.min(W,H);AR=makeArea(n,seats,14);bR=clamp(S*.068,40,64);bh=clamp(S*.034,18,34);d0=14;bw=S*.17;
+ function layout(){S=Math.min(W,H);AR=makeArea(n,seats,14);bR=clamp(S*.088,52,82);bh=clamp(S*.034,18,34);d0=14;bw=S*.17;
   for(const s of seats){const a=AR[s];bw=Math.min(bw,2*(a.fn(bR*2+20)-bR*2-18));}bw=Math.max(60,bw);
   V=Math.max(6,Math.floor((Math.min.apply(null,seats.map(s=>maxDepthWith(AR[s],bw/2+2)))-d0)/bh)-1);}layout();
  const btn=(p,c)=>seatPt(p.side,(c?1:-1)*(bw/2+bR+16),bR+16);
  return{
-  owner(x,y){for(const p of pl)for(const c of[0,1]){const b=btn(p,c);if(Math.hypot(x-b.x,y-b.y)<bR*1.3)return p.i;}return -1;},onResize:layout,
-  touchStart(t){if(t.p<0||cd>0||over)return;const p=pl[t.p];if(p.stun>0||p.idx>=TOTAL)return;let c=-1;for(const k of[0,1]){const b=btn(p,k);if(Math.hypot(t.x-b.x,t.y-b.y)<bR*1.3)c=k;}if(c<0)return;p.press=c;p.pt=.14;
+  owner(x,y){let best=-1,bd=bR*1.4;for(const p of pl)for(const c of[0,1]){const b=btn(p,c),d=Math.hypot(x-b.x,y-b.y);if(d<bd){bd=d;best=p.i;}}return best;},onResize:layout,
+  touchStart(t){if(t.p<0||cd>0||over)return;const p=pl[t.p];if(p.stun>0||p.idx>=TOTAL)return;let c=-1,bd=bR*1.4;for(const k of[0,1]){const b=btn(p,k),d=Math.hypot(t.x-b.x,t.y-b.y);if(d<bd){bd=d;c=k;}}if(c<0)return;p.press=c;p.pt=.14;
    const e=seatPt(p.side,0,d0+bh*.5);
    if(seq[p.idx]===c){p.flying.push({col:c,t:0,dir:c?-1:1});p.idx++;p.drop=1;sparks(e.x,e.y,6,c?'#888':'#fff',180);if(p.idx%10===0)shake(2);
     if(p.idx>=TOTAL){p.doneT=el;if(!over){over=true;endT=2.2;winners=[p.i];shake(10);sakura(e.x,e.y,40,300);sparks(e.x,e.y,30,GOLD,320);}}}
@@ -1947,14 +1950,14 @@ GAMES.darumaotoshi=function(n){
 /* ================= 画面遷移 ================= */
 const titleEl=document.getElementById('title'),backBtn=document.getElementById('back');
 /* ---- 試合中の誤操作防止（全画面・戻る操作の封じ込め） ---- */
-function enterImmersive(){const el=document.documentElement;try{if(!document.fullscreenElement&&!document.webkitFullscreenElement){const rf=el.requestFullscreen||el.webkitRequestFullscreen;if(rf){const r=rf.call(el,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{});}}}catch(e){}
+function enterImmersive(){
  try{if(!history.state||!history.state.utage)history.pushState({utage:1},'');}catch(e){}}
 addEventListener('popstate',()=>{if(state.game){try{history.pushState({utage:1},'');}catch(e){}}});
 addEventListener('beforeunload',e=>{if(state.game){e.preventDefault();e.returnValue='';return '';}});
 document.addEventListener('touchstart',e=>{if(state.game&&e.touches.length>1&&e.cancelable)e.preventDefault();},{passive:false,capture:true});
 document.addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault();},{passive:false,capture:true});
 function startGame(id){enterImmersive();hideScroll();state.gameId=id;touches.clear();fx.parts.length=0;fx.rip.length=0;fx.shake=0;state.paused=false;
- titleEl.classList.add('hidden');backBtn.classList.remove('hidden');state.game=GAMES[id](state.n);if(state.game.start)state.game.start();}
+ titleEl.classList.add('hidden');backBtn.classList.remove('hidden');backBtn.classList.toggle('center',id==='bonodori'||id==='darumaotoshi');state.game=GAMES[id](state.n);if(state.game.start)state.game.start();}
 function toMenu(){state.cpu=null;hideScroll();state.game=null;state.paused=false;touches.clear();titleEl.classList.remove('hidden');backBtn.classList.add('hidden');}
 document.querySelectorAll('.cbtn').forEach(b=>tap(b,()=>{state.n=+b.dataset.n;document.querySelectorAll('.cbtn').forEach(x=>x.classList.toggle('on',x===b));}));
 const CPU_LV=[{name:'子狸',lv:0,desc:'やさしい'},{name:'化け狐',lv:1,desc:'ふつう'},{name:'大天狗',lv:2,desc:'つよい'}];
